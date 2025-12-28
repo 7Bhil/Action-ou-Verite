@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:math';
 import '../data/game_data.dart';
 
 class GameScreen extends StatefulWidget {
@@ -12,10 +13,10 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   int _joueurActuel = 1;
-  String _defiText = 'Clique sur Action ou Vérité !';
+  String _defiText = 'Choisis Action ou Vérité';
   bool _choixFait = false;
   String _typeDefi = '';
-  String _personneActuelle = 'Joueur 1';
+  bool _isSpinning = false;
 
   @override
   void initState() {
@@ -23,10 +24,40 @@ class _GameScreenState extends State<GameScreen> {
     GameData.reinitialiser();
   }
 
+  void _selectionnerJoueurAleatoire() async {
+    setState(() => _isSpinning = true);
+
+    // Animation de rotation rapide
+    final random = Random();
+    for (int i = 0; i < 20; i++) {
+      await Future.delayed(const Duration(milliseconds: 100));
+      if (mounted) {
+        setState(() {
+          _joueurActuel = random.nextInt(widget.nombreJoueurs) + 1;
+        });
+      }
+    }
+
+    // Sélection finale
+    await Future.delayed(const Duration(milliseconds: 200));
+    if (mounted) {
+      setState(() {
+        _joueurActuel = random.nextInt(widget.nombreJoueurs) + 1;
+        _isSpinning = false;
+      });
+    }
+  }
+
   void _choisirAction() {
     final personne = 'Joueur $_joueurActuel';
     if (!GameData.peutChoisirAction(personne)) {
-      _showChoixBloqueSnackbar('Tu ne peux pas choisir Action 3 fois de suite !');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tu ne peux pas choisir Action 3 fois de suite !'),
+          backgroundColor: Colors.orange,
+          duration: Duration(seconds: 2),
+        ),
+      );
       return;
     }
 
@@ -34,14 +65,19 @@ class _GameScreenState extends State<GameScreen> {
       _defiText = GameData.choisirAction(personne);
       _typeDefi = 'ACTION';
       _choixFait = true;
-      _personneActuelle = personne;
     });
   }
 
   void _choisirVerite() {
     final personne = 'Joueur $_joueurActuel';
     if (!GameData.peutChoisirVerite(personne)) {
-      _showChoixBloqueSnackbar('Tu ne peux pas choisir Vérité 3 fois de suite !');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tu ne peux pas choisir Vérité 3 fois de suite !'),
+          backgroundColor: Colors.orange,
+          duration: Duration(seconds: 2),
+        ),
+      );
       return;
     }
 
@@ -49,18 +85,7 @@ class _GameScreenState extends State<GameScreen> {
       _defiText = GameData.choisirVerite(personne);
       _typeDefi = 'VÉRITÉ';
       _choixFait = true;
-      _personneActuelle = personne;
     });
-  }
-
-  void _showChoixBloqueSnackbar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.orange,
-        duration: const Duration(seconds: 2),
-      ),
-    );
   }
 
   void _joueurSuivant() {
@@ -69,434 +94,225 @@ class _GameScreenState extends State<GameScreen> {
       if (_joueurActuel > widget.nombreJoueurs) {
         _joueurActuel = 1;
       }
-      _defiText = 'Clique sur Action ou Vérité !';
+      _defiText = 'Choisis Action ou Vérité';
       _typeDefi = '';
       _choixFait = false;
-      _personneActuelle = 'Joueur $_joueurActuel';
     });
-  }
-
-  Color _getColorByNiveau() {
-    final niveau = GameData.getNiveauIndex();
-    switch (niveau) {
-      case 0: return Colors.green;
-      case 1: return Colors.orange;
-      case 2: return Colors.red;
-      case 3: return Colors.purple;
-      default: return Colors.blue;
-    }
-  }
-
-  Widget _buildProgressionBarre() {
-    return Container(
-      height: 10,
-      decoration: BoxDecoration(
-        color: Colors.grey[300],
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Stack(
-        children: [
-          Container(
-            width: MediaQuery.of(context).size.width * GameData.getProgressionPourcentage(),
-            decoration: BoxDecoration(
-              color: _getColorByNiveau(),
-              borderRadius: BorderRadius.circular(5),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final personne = 'Joueur $_joueurActuel';
+
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-      appBar: AppBar(
-        title: const Text('Action ou Vérité'),
-        centerTitle: true,
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            Navigator.pop(context);
-          },
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.deepPurple.shade400,
+              Colors.purple.shade600,
+              Colors.pink.shade400,
+            ],
+          ),
         ),
-      ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
+        child: SafeArea(
           child: Column(
             children: [
-              // Carte du joueur actuel
-              Card(
-                elevation: 8,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Colors.deepPurple, Colors.purple.shade700],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+              // Header
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      onPressed: () => Navigator.pop(context),
                     ),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'C\'EST À',
-                        style: TextStyle(
-                          fontSize: 18,
-                          color: Colors.white70,
-                        ),
+                    const Spacer(),
+                    Text(
+                      'Niveau ${GameData.getNiveauActuel()}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'JOUEUR $_joueurActuel',
-                        style: const TextStyle(
-                          fontSize: 42,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '${widget.nombreJoueurs} joueurs • Tour ${GameData.getTourActuel()}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
 
-              const SizedBox(height: 25),
+              const Spacer(),
 
-              // Barre de progression
-              Card(
-                elevation: 3,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(15.0),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            GameData.getNiveauActuel(),
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: _getColorByNiveau(),
-                            ),
-                          ),
-                          Text(
-                            GameData.getProgressionTexte(),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      _buildProgressionBarre(),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: const [
-                          Text('Simple', style: TextStyle(fontSize: 12, color: Colors.green)),
-                          Text('Moyen', style: TextStyle(fontSize: 12, color: Colors.orange)),
-                          Text('Osé', style: TextStyle(fontSize: 12, color: Colors.red)),
-                          Text('Très Osé', style: TextStyle(fontSize: 12, color: Colors.purple)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              // Carte du défi
-              Card(
-                elevation: 5,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(25),
-                  decoration: BoxDecoration(
-                    color: _typeDefi.isEmpty ? Colors.amber[50] :
-                    _typeDefi == 'ACTION' ? Colors.red[50] : Colors.blue[50],
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: Column(
-                    children: [
-                      if (_typeDefi.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _typeDefi == 'ACTION'
-                                ? Colors.red
-                                : Colors.blue,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            _typeDefi,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      if (_typeDefi.isNotEmpty) const SizedBox(height: 15),
-                      Text(
-                        _defiText,
-                        style: TextStyle(
-                          fontSize: _defiText.length > 100 ? 18 : 22,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87,
-                          height: 1.3,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      if (_typeDefi.isEmpty)
-                        const SizedBox(height: 10),
-                      if (_typeDefi.isEmpty)
-                        Column(
-                          children: [
-                            const Icon(
-                              Icons.touch_app,
-                              size: 40,
-                              color: Colors.orange,
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Niveau ${GameData.getNiveauActuel()} • Tour ${GameData.getTourActuel() + 1}',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              // Indicateur des choix disponibles
-              Card(
-                elevation: 3,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(15.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _buildIndicateurChoix(
-                        'ACTION',
-                        Icons.run_circle,
-                        Colors.red,
-                        GameData.peutChoisirAction(_personneActuelle),
-                      ),
-                      _buildIndicateurChoix(
-                        'VÉRITÉ',
-                        Icons.question_mark,
-                        Colors.blue,
-                        GameData.peutChoisirVerite(_personneActuelle),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              // Boutons Action/Vérité
-              Row(
+              // Joueur actuel
+              Column(
                 children: [
-                  Expanded(
-                    child: Opacity(
-                      opacity: GameData.peutChoisirAction(_personneActuelle) ? 1.0 : 0.5,
-                      child: Container(
-                        height: 130,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(15),
-                          boxShadow: GameData.peutChoisirAction(_personneActuelle)
-                              ? [
-                            BoxShadow(
-                              color: Colors.red.withOpacity(0.3),
-                              blurRadius: 10,
-                              offset: const Offset(0, 5),
-                            ),
-                          ]
-                              : null,
-                        ),
-                        child: ElevatedButton(
-                          onPressed: GameData.peutChoisirAction(_personneActuelle)
-                              ? _choisirAction
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.run_circle,
-                                size: 40,
-                              ),
-                              const SizedBox(height: 10),
-                              const Text(
-                                'ACTION',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              if (!GameData.peutChoisirAction(_personneActuelle))
-                                const Text(
-                                  '(Bloqué)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
+                  Text(
+                    'JOUEUR $_joueurActuel',
+                    style: const TextStyle(
+                      fontSize: 48,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 2,
                     ),
                   ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Opacity(
-                      opacity: GameData.peutChoisirVerite(_personneActuelle) ? 1.0 : 0.5,
-                      child: Container(
-                        height: 130,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(15),
-                          boxShadow: GameData.peutChoisirVerite(_personneActuelle)
-                              ? [
-                            BoxShadow(
-                              color: Colors.blue.withOpacity(0.3),
-                              blurRadius: 10,
-                              offset: const Offset(0, 5),
-                            ),
-                          ]
-                              : null,
-                        ),
-                        child: ElevatedButton(
-                          onPressed: GameData.peutChoisirVerite(_personneActuelle)
-                              ? _choisirVerite
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.question_mark,
-                                size: 40,
-                              ),
-                              const SizedBox(height: 10),
-                              const Text(
-                                'VÉRITÉ',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              if (!GameData.peutChoisirVerite(_personneActuelle))
-                                const Text(
-                                  '(Bloqué)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
+                  const SizedBox(height: 16),
+                  // Bouton sélection aléatoire
+                  ElevatedButton.icon(
+                    onPressed: _isSpinning ? null : _selectionnerJoueurAleatoire,
+                    icon: Icon(
+                      _isSpinning ? Icons.refresh : Icons.shuffle_rounded,
+                      size: 20,
+                    ),
+                    label: Text(
+                      _isSpinning ? 'TIRAGE...' : 'JOUEUR ALÉATOIRE',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white.withOpacity(0.25),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
                       ),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 40),
 
-              const SizedBox(height: 30),
-
-              // Bouton Joueur Suivant
+              // Carte du défi
               Container(
-                width: double.infinity,
-                height: 70,
+                margin: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.all(32),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(15),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(30),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.green.withOpacity(_choixFait ? 0.4 : 0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, 5),
+                      color: Colors.black.withOpacity(0.2),
+                      blurRadius: 30,
+                      offset: const Offset(0, 15),
                     ),
                   ],
                 ),
-                child: ElevatedButton(
-                  onPressed: _choixFait ? _joueurSuivant : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _choixFait ? Colors.green : Colors.grey,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
+                child: Column(
+                  children: [
+                    if (_typeDefi.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: _typeDefi == 'ACTION'
+                                ? [Colors.red.shade400, Colors.red.shade600]
+                                : [Colors.blue.shade400, Colors.blue.shade600],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          _typeDefi,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ),
+                    SizedBox(height: _typeDefi.isNotEmpty ? 24 : 0),
+                    Text(
+                      _defiText,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black87,
+                        height: 1.4,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    elevation: 0,
-                  ),
+                  ],
+                ),
+              ),
+
+              const Spacer(),
+
+              // Boutons Action / Vérité
+              if (!_choixFait)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.navigate_next, size: 30),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'JOUEUR SUIVANT',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
+                      Expanded(
+                        child: _buildChoiceButton(
+                          label: 'ACTION',
+                          icon: Icons.bolt_rounded,
+                          colors: [Colors.red.shade400, Colors.red.shade600],
+                          enabled: GameData.peutChoisirAction(personne),
+                          onPressed: _choisirAction,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildChoiceButton(
+                          label: 'VÉRITÉ',
+                          icon: Icons.lightbulb_rounded,
+                          colors: [Colors.blue.shade400, Colors.blue.shade600],
+                          enabled: GameData.peutChoisirVerite(personne),
+                          onPressed: _choisirVerite,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
+
+              // Bouton Suivant
+              if (_choixFait)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 65,
+                    child: ElevatedButton(
+                      onPressed: _joueurSuivant,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: Colors.deepPurple,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'SUIVANT',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.5,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Icon(Icons.arrow_forward_rounded, size: 24),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+              const SizedBox(height: 40),
             ],
           ),
         ),
@@ -504,30 +320,68 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _buildIndicateurChoix(String type, IconData icon, Color color, bool disponible) {
-    return Column(
-      children: [
-        Icon(
-          icon,
-          size: 30,
-          color: disponible ? color : Colors.grey,
+  Widget _buildChoiceButton({
+    required String label,
+    required IconData icon,
+    required List<Color> colors,
+    required bool enabled,
+    required VoidCallback onPressed,
+  }) {
+    return Container(
+      height: 120,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(25),
+        boxShadow: enabled
+            ? [
+          BoxShadow(
+            color: colors[0].withOpacity(0.4),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ]
+            : null,
+      ),
+      child: ElevatedButton(
+        onPressed: enabled ? onPressed : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: enabled ? colors[0] : Colors.grey.shade400,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(25),
+          ),
+          padding: EdgeInsets.zero,
         ),
-        const SizedBox(height: 5),
-        Text(
-          type,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: disponible ? color : Colors.grey,
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: enabled
+                ? LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: colors,
+            )
+                : null,
+            borderRadius: BorderRadius.circular(25),
+          ),
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 40),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 2),
-        Icon(
-          disponible ? Icons.check_circle : Icons.block,
-          size: 16,
-          color: disponible ? Colors.green : Colors.red,
-        ),
-      ],
+      ),
     );
   }
 }

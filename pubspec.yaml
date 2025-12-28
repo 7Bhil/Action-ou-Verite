@@ -15,8 +15,28 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.13.1
+  flutter_native_splash: ^2.3.10
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#2C2C2C"
+
+flutter_native_splash:
+  image: "assets/icon/Bhildiamant.png"
+  color: "#2C2C2C"
+  android: true
+  android_12:
+    image: "assets/icon/Bhildiamant.png"
+    color: "#2C2C2C"
+  ios: true
+  ios_content_mode: center
 
 flutter:
   uses-material-design: true
   assets:
     - assets/questions.json
+    - assets/icon/icon.png
+    - assets/icon/Bhildiamant.png
